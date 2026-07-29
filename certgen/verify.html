@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Certificate Verification · CertGen</title>
+<link rel="stylesheet" href="css/style.css" />
+<style>
+  body { background: var(--parchment); }
+  .verify-wrap { max-width: 640px; margin: 0 auto; padding: 60px 20px 80px; }
+  .verify-brand { display: flex; align-items: center; gap: 12px; justify-content: center; margin-bottom: 36px; }
+  .verify-brand .name { font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 700; color: var(--ink); }
+  .status-panel { text-align: center; padding: 40px 30px; border-radius: 8px; background: #fff; box-shadow: var(--shadow); border: 1px solid var(--line); }
+  .status-icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; }
+  .status-icon.valid { background: rgba(63,110,82,0.12); }
+  .status-icon.revoked { background: rgba(163,64,47,0.12); }
+  .status-icon.notfound { background: rgba(69,80,94,0.1); }
+  .status-title { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; margin-bottom: 4px; }
+  .status-sub { font-size: 13px; color: var(--slate); }
+  .detail-card { background: #fff; border-radius: 8px; border: 1px solid var(--line); box-shadow: var(--shadow); margin-top: 20px; padding: 26px 30px; }
+  .detail-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; gap: 20px; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-row .k { color: var(--slate); }
+  .detail-row .v { font-weight: 600; text-align: right; }
+  .search-box { display: flex; gap: 8px; margin-top: 24px; }
+  .search-box input { flex: 1; }
+  .certificate-preview { margin-top: 28px; text-align: center; }
+  .certificate-preview img { width: 100%; max-width: 900px; border-radius: 10px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+  .certificate-preview-title { font-size: 16px; font-weight: 700; margin-bottom: 10px; color: var(--ink); }
+  .integrity-note { font-size: 11.5px; color: var(--slate-soft); text-align: center; margin-top: 18px; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="verify-wrap">
+    <div class="verify-brand">
+      <div class="seal" style="width:34px;height:34px;">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 14.27l-4.8 2.49.92-5.34L4.24 7.64l5.36-.78L12 2z" fill="#14213D"/></svg>
+      </div>
+      <div class="name">Certificate Verification</div>
+    </div>
+
+    <div id="statusPanel"></div>
+    <div id="detailCard"></div>
+    <div id="certificatePreview"></div>
+
+    <div class="search-box">
+      <input id="idInput" placeholder="Enter a Certificate ID, e.g. CERT-2026-CS-000501" />
+      <button class="btn btn-primary" id="btnLookup">Verify</button>
+    </div>
+    <p class="integrity-note">Every certificate carries a SHA-256 integrity hash. If the underlying data changes after issue, verification fails — this is what makes the certificate tamper-evident.</p>
+  </div>
+
+<script src="js/storage.js"></script>
+<script src="js/certificateEngine.js"></script>
+<script>
+(function () {
+  function $(s) { return document.querySelector(s); }
+  function escapeHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function decodePayload(encoded) {
+    try {
+      const text = atob(encoded);
+      return JSON.parse(text);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function renderNotFound(id) {
+    $("#statusPanel").innerHTML = `
+      <div class="status-panel">
+        <div class="status-icon notfound">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#45505E" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        </div>
+        <div class="status-title">No matching certificate</div>
+        <div class="status-sub">${id ? "We couldn't find a certificate with ID " + escapeHtml(id) : "Enter a certificate ID above, or scan the QR code printed on the certificate."}</div>
+      </div>`;
+    $("#detailCard").innerHTML = "";
+    $("#certificatePreview").innerHTML = "";
+  }
+
+  async function renderPayload(payload) {
+    if (!payload || !payload.certificateId) {
+      renderNotFound();
+      return;
+    }
+    const intact = await CertEngine.hashCertificate({ certificateId: payload.certificateId, ...payload.mergedData, templateId: payload.templateId }) === payload.hash;
+    const valid = intact && payload.status !== "revoked";
+
+    $("#statusPanel").innerHTML = `
+      <div class="status-panel">
+        <div class="status-icon ${valid ? "valid" : "revoked"}">
+          ${valid
+            ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3F6E52" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>`
+            : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A3402F" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>`}
+        </div>
+        <div class="status-title">${payload.status === "revoked" ? "Revoked" : valid ? "Certificate Valid" : "Verification Failed"}</div>
+        <div class="status-sub">${payload.status === "revoked" ? "This certificate has been revoked by the issuing institution." : valid ? "This certificate is authentic and its data is intact." : "The QR payload data does not match the original integrity hash — this certificate may be tampered with."}</div>
+      </div>`;
+
+    $("#detailCard").innerHTML = `
+      <div class="detail-card">
+        <div class="detail-row"><span class="k">Certificate ID</span><span class="v mono">${escapeHtml(payload.certificateId)}</span></div>
+        <div class="detail-row"><span class="k">Student</span><span class="v">${escapeHtml(payload.mergedData.StudentName)}</span></div>
+        <div class="detail-row"><span class="k">Register No.</span><span class="v">${escapeHtml(payload.mergedData.RegisterNumber || "—")}</span></div>
+        <div class="detail-row"><span class="k">Event</span><span class="v">${escapeHtml(payload.mergedData.EventName)}</span></div>
+        <div class="detail-row"><span class="k">Certificate Type</span><span class="v">${escapeHtml(payload.mergedData.CertificateType || "—")}</span></div>
+        <div class="detail-row"><span class="k">Department</span><span class="v">${escapeHtml(payload.mergedData.Department || "—")}</span></div>
+        <div class="detail-row"><span class="k">Issue Date</span><span class="v">${escapeHtml(payload.issueDate || payload.mergedData.IssueDate || "—")}</span></div>
+        <div class="detail-row"><span class="k">Integrity Hash</span><span class="v mono" style="word-break:break-all;max-width:280px;">${escapeHtml((payload.hash || "").slice(0, 24) + (payload.hash ? "…" : ""))}</span></div>
+      </div>`;
+
+    await renderCertificatePreview(payload);
+  }
+
+  async function renderCert(cert) {
+    const recomputed = await CertEngine.hashCertificate({ certificateId: cert.certificateId, ...cert.mergedData, templateId: cert.templateId });
+    const intact = recomputed === cert.hash;
+    const revoked = cert.status === "revoked";
+    const valid = intact && !revoked;
+
+    $("#statusPanel").innerHTML = `
+      <div class="status-panel">
+        <div class="status-icon ${revoked ? "revoked" : valid ? "valid" : "revoked"}">
+          ${revoked
+            ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A3402F" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>`
+            : valid
+              ? `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3F6E52" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>`
+              : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A3402F" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg>`}
+        </div>
+        <div class="status-title">${revoked ? "Revoked" : valid ? "Certificate Valid" : "Verification Failed"}</div>
+        <div class="status-sub">${revoked ? escapeHtml(cert.revokedReason || "This certificate has been revoked by the issuing institution.") : valid ? "This certificate is authentic and its data is intact." : "The stored data does not match the original issue hash — this certificate may have been tampered with."}</div>
+      </div>`;
+
+    $("#detailCard").innerHTML = `
+      <div class="detail-card">
+        <div class="detail-row"><span class="k">Certificate ID</span><span class="v mono">${escapeHtml(cert.certificateId)}</span></div>
+        <div class="detail-row"><span class="k">Student</span><span class="v">${escapeHtml(cert.studentName)}</span></div>
+        <div class="detail-row"><span class="k">Register No.</span><span class="v">${escapeHtml(cert.registerNumber || "—")}</span></div>
+        <div class="detail-row"><span class="k">Event</span><span class="v">${escapeHtml(cert.eventName)}</span></div>
+        <div class="detail-row"><span class="k">Certificate Type</span><span class="v">${escapeHtml(cert.certificateType || "—")}</span></div>
+        <div class="detail-row"><span class="k">Department</span><span class="v">${escapeHtml(cert.department || "—")}</span></div>
+        <div class="detail-row"><span class="k">Issue Date</span><span class="v">${escapeHtml(cert.issueDate || "—")}</span></div>
+        <div class="detail-row"><span class="k">Integrity Hash</span><span class="v mono" style="word-break:break-all;max-width:280px;">${cert.hash.slice(0, 24)}…</span></div>
+      </div>`;
+
+    await renderCertificatePreview(cert);
+
+    CertDB.incrementCounter(cert.certificateId, "verificationCount");
+    CertDB.logAction(cert.certificateId, "verified");
+  }
+
+  async function renderCertificatePreview(certOrPayload) {
+    const template = CertDB.getTemplate(certOrPayload.templateId);
+    if (!template) {
+      $("#certificatePreview").innerHTML = `<p class="hint">Certificate design unavailable — verify details are shown instead.</p>`;
+      return;
+    }
+
+    const qrUrl = new URL("verify.html", window.location.href).toString();
+    const qrDataUrl = await CertEngine.generateQrDataUrl(certOrPayload.certificateId, qrUrl);
+    const canvas = await CertEngine.renderCertificate({ template, data: certOrPayload.mergedData || certOrPayload, qrDataUrl });
+    $("#certificatePreview").innerHTML = `
+      <div class="certificate-preview">
+        <div class="certificate-preview-title">Certificate preview</div>
+        <img src="${canvas.toDataURL("image/jpeg", 0.92)}" alt="Certificate preview" />
+      </div>`;
+  }
+
+  async function lookup(id, payload) {
+    if (payload) {
+      const decoded = decodePayload(payload);
+      if (!decoded) { renderNotFound(); return; }
+      await renderPayload(decoded);
+      return;
+    }
+    if (!id) { renderNotFound(); return; }
+    const cert = CertDB.getCertificate(id.trim());
+    if (!cert) { renderNotFound(id); return; }
+    await renderCert(cert);
+  }
+
+  $("#btnLookup").addEventListener("click", () => lookup($("#idInput").value));
+  $("#idInput").addEventListener("keydown", (e) => { if (e.key === "Enter") lookup($("#idInput").value); });
+
+  const params = new URLSearchParams(window.location.search);
+  const payloadParam = params.get("payload");
+  const idParam = params.get("id");
+  if (payloadParam) {
+    lookup(null, payloadParam);
+  } else if (idParam) {
+    $("#idInput").value = idParam;
+    lookup(idParam);
+  } else renderNotFound();
+})();
+</script>
+</body>
+</html>

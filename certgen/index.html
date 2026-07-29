@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Certificate Generator Module · Campus Event Management</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div class="shell">
+  <!-- ============================================================ SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="seal">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 14.27l-4.8 2.49.92-5.34L4.24 7.64l5.36-.78L12 2z" fill="#14213D"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="name">Cert&shy;Gen</div>
+        <div class="sub">Certificate Module</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        Dashboard
+      </button>
+      <button class="nav-item" data-view="templates">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M3 20h18"/></svg>
+        Templates
+      </button>
+      <button class="nav-item" data-view="generate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12"/><path d="M6 9l6-6 6 6"/><path d="M4 21h16"/></svg>
+        Generate
+      </button>
+      <button class="nav-item" data-view="repository">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>
+        Repository
+      </button>
+      <button class="nav-item" id="navVerify">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        Verify a certificate ↗
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      Client-side reference build.<br>Swap <span class="mono">storage.js</span> for your API to go to production.
+    </div>
+  </aside>
+
+  <!-- =============================================================== MAIN -->
+  <main class="main">
+
+    <!-- ---------------------------------------------------------- DASHBOARD -->
+    <section class="view active" id="view-dashboard">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Overview</div>
+          <h1>Certificate Analytics</h1>
+          <p class="desc">Generation, delivery, and verification activity across every event on this campus.</p>
+        </div>
+        <button class="btn btn-gold" data-goto="generate">+ Generate certificates</button>
+      </div>
+
+      <div class="grid grid-4" style="margin-bottom:22px;">
+        <div class="stat"><div class="num" id="statGenerated">0</div><div class="label">Generated</div></div>
+        <div class="stat"><div class="num" id="statDownloaded">0</div><div class="label">Downloaded</div></div>
+        <div class="stat"><div class="num" id="statVerified">0</div><div class="label">Verifications</div></div>
+        <div class="stat"><div class="num" id="statTemplates">0</div><div class="label">Templates</div></div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Most-issued events</h3>
+          <div id="topEvents" style="font-size:13px;color:var(--slate);">No certificates yet.</div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Recent activity</h3>
+          <div id="recentActivity" style="font-size:13px;color:var(--slate);">Actions you take — generating, downloading, emailing, verifying — will show up here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------------------------------------------------------- TEMPLATES -->
+    <section class="view" id="view-templates">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Template Manager</div>
+          <h1>Certificate Templates</h1>
+          <p class="desc">Upload a background, place merge fields and signatures, and version your design. Existing certificates keep the layout they were issued with.</p>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-primary" id="btnNewTemplate">+ New template</button>
+        </div>
+      </div>
+
+      <p class="hint" id="quickStartHint" style="margin:-14px 0 20px;">The default template already includes student, register number, department, college, event, certificate type, issue date, certificate ID, organizer, position, duration, and academic year fields. Upload a background and save to start generating.</p>
+
+      <div id="templateListWrap">
+        <div class="grid grid-3" id="templateGrid"></div>
+      </div>
+
+      <!-- Editor (hidden until a template is opened) -->
+      <div id="templateEditor" style="display:none; margin-top:26px;">
+        <div class="card" style="margin-bottom:18px;">
+          <div class="grid grid-3">
+            <div class="field"><label>Template name</label><input id="tplName" placeholder="e.g. Participation — Gold" /></div>
+            <div class="field"><label>Certificate type</label>
+              <select id="tplType">
+                <option>Participation</option><option>Winner</option><option>Merit</option>
+                <option>Completion</option><option>Appreciation</option><option>Internship</option>
+              </select>
+            </div>
+            <div class="field"><label>Background image</label><input id="tplBgInput" type="file" accept=".png,.jpg,.jpeg,.svg" /></div>
+          </div>
+        </div>
+
+        <div class="editor-layout">
+          <div>
+            <div class="canvas-wrap" id="canvasWrap">
+              <div class="placeholder-bg"></div>
+              <img class="bg-preview" id="bgPreview" style="display:none;" />
+            </div>
+            <p class="hint" style="margin-top:8px;">Drag a field to reposition it. Fields are stored as relative coordinates so the layout scales to any resolution.</p>
+          </div>
+
+          <div>
+            <div class="card" style="margin-bottom:14px;">
+              <h3 style="font-size:15px; margin-bottom:10px;">Add field</h3>
+              <div class="field"><label>Source</label>
+                <select id="newFieldSource">
+                  <option value="{{StudentName}}">Student Name</option>
+                  <option value="{{RegisterNumber}}">Register Number</option>
+                  <option value="{{Department}}">Department</option>
+                  <option value="{{CollegeName}}">College Name</option>
+                  <option value="{{EventName}}">Event Name</option>
+                  <option value="{{CertificateType}}">Certificate Type</option>
+                  <option value="{{IssueDate}}">Issue Date</option>
+                  <option value="{{CertificateId}}">Certificate ID</option>
+                  <option value="{{OrganizerName}}">Organizer Name</option>
+                  <option value="{{Position}}">Position</option>
+                  <option value="{{Duration}}">Duration</option>
+                  <option value="{{AcademicYear}}">Academic Year</option>
+                  <option value="custom">Custom text…</option>
+                </select>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnAddField" style="width:100%;">+ Add to canvas</button>
+            </div>
+
+            <div class="card" style="margin-bottom:14px;">
+              <h3 style="font-size:15px; margin-bottom:10px;">Fields</h3>
+              <div id="fieldList"><p class="hint">No fields yet — add one above.</p></div>
+            </div>
+
+            <div class="card" id="fieldStylePanel" style="display:none;">
+              <h3 style="font-size:15px; margin-bottom:10px;">Selected field style</h3>
+              <div class="field"><label>Font size</label><input type="range" id="styleFontSize" min="16" max="120" /></div>
+              <div class="field"><label>Font family</label>
+                <select id="styleFontFamily">
+                  <option value="'Cormorant Garamond', serif">Cormorant Garamond</option>
+                  <option value="'Georgia', serif">Georgia</option>
+                  <option value="'Times New Roman', serif">Times New Roman</option>
+                  <option value="'Inter', sans-serif">Inter</option>
+                  <option value="'Arial', sans-serif">Arial</option>
+                  <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                  <option value="'Courier New', monospace">Courier New</option>
+                </select>
+              </div>
+              <div class="field"><label>Color</label><input type="color" id="styleColor" /></div>
+              <div class="field"><label>Alignment</label>
+                <select id="styleAlign"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select>
+              </div>
+              <div class="field"><label>Weight</label>
+                <select id="styleFontWeight">
+                  <option value="400">Regular</option>
+                  <option value="500">Medium</option>
+                  <option value="600">Semi-bold</option>
+                  <option value="700">Bold</option>
+                </select>
+              </div>
+              <div class="field"><label>Style</label>
+                <select id="styleFontStyle">
+                  <option value="normal">Normal</option>
+                  <option value="italic">Italic</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:14px;">
+              <h3 style="font-size:15px; margin-bottom:10px;">Signatures</h3>
+              <div class="field"><label>Add signature (PNG, transparent)</label><input type="file" id="sigInput" accept="image/png" /></div>
+              <div class="field"><label>Label</label><input id="sigLabel" placeholder="e.g. Principal" /></div>
+              <button class="btn btn-ghost btn-sm" id="btnAddSig" style="width:100%;">+ Place on canvas</button>
+              <div id="sigList" style="margin-top:8px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button class="btn btn-primary" id="btnSaveTemplate">Save template</button>
+          <button class="btn btn-ghost" id="btnCancelTemplate">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------ GENERATE -->
+    <section class="view" id="view-generate">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Certificate Rendering</div>
+          <h1>Generate Certificates</h1>
+          <p class="desc">Issue a single certificate or generate in bulk from a CSV of participant data.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:18px;">
+        <div class="field"><label>Template</label><select id="genTemplate"></select></div>
+        <div id="genNoTemplateHint" style="display:none;">
+          <p class="hint" style="margin-bottom:10px;">A default template is created automatically. Open the Templates view to upload a background and use it here.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <!-- Single -->
+        <div class="card">
+          <h3 style="margin-bottom:14px;">Single certificate</h3>
+          <div class="grid grid-2">
+            <div class="field"><label>Student Name</label><input id="f_StudentName" placeholder="hariharan sivakumar" /></div>
+            <div class="field"><label>Register Number</label><input id="f_RegisterNumber" placeholder="21CS045" /></div>
+            <div class="field"><label>Department</label><input id="f_Department" placeholder="CS" /></div>
+            <div class="field"><label>College Name</label><input id="f_CollegeName" placeholder="ABC College of Engineering" /></div>
+            <div class="field"><label>Event Name</label><input id="f_EventName" placeholder="National Level Hackathon 2026" /></div>
+            <div class="field"><label>Certificate Type</label><input id="f_CertificateType" placeholder="Participation" /></div>
+            <div class="field"><label>Issue Date</label><input id="f_IssueDate" type="date" /></div>
+            <div class="field"><label>Organizer Name</label><input id="f_OrganizerName" placeholder="IEEE Student Chapter" /></div>
+            <div class="field"><label>Position</label><input id="f_Position" placeholder="Winner / — " /></div>
+            <div class="field"><label>Duration</label><input id="f_Duration" placeholder="3 Days / 6 Hours" /></div>
+            <div class="field"><label>Academic Year</label><input id="f_AcademicYear" placeholder="2025–26" /></div>
+          </div>
+          <div class="field"><label>Attendance %</label><input id="f_Attendance" type="number" placeholder="85" /></div>
+          <p class="hint" style="margin-bottom:10px;">Auto eligibility rule: attendance must be ≥ 80% to generate.</p>
+          <button class="btn btn-primary" id="btnGenerateSingle">Generate certificate</button>
+          <div class="progress-track" id="singleProgressTrack" style="display:none;"><div class="progress-bar" id="singleProgressBar"></div></div>
+        </div>
+
+        <!-- Bulk -->
+        <div class="card">
+          <h3 style="margin-bottom:6px;">Bulk generation (CSV)</h3>
+          <p class="hint" style="margin-bottom:12px;">Columns: StudentName, RegisterNumber, Department, CollegeName, EventName, CertificateType, IssueDate, OrganizerName, Position, Duration, AcademicYear, Attendance</p>
+          <button class="btn btn-ghost btn-sm" id="btnSampleCsv" style="margin-bottom:12px;">Download sample CSV</button>
+          <div class="field"><label>Upload CSV</label><input type="file" id="csvInput" accept=".csv" /></div>
+          <div id="csvPreview" style="font-size:12.5px; color:var(--slate); margin-bottom:10px;"></div>
+          <button class="btn btn-gold" id="btnGenerateBulk" disabled>Generate all</button>
+          <div class="progress-track" id="bulkProgressTrack" style="display:none;"><div class="progress-bar" id="bulkProgressBar"></div></div>
+          <div id="bulkResult" style="font-size:12.5px; margin-top:10px;"></div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ---------------------------------------------------------- REPOSITORY -->
+    <section class="view" id="view-repository">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Certificate Repository</div>
+          <h1>Issued Certificates</h1>
+          <p class="desc">Search, preview, re-download, email, reissue, or revoke any certificate.</p>
+        </div>
+        <input id="repoSearch" placeholder="Search name, register no., event, certificate ID…" style="width:320px;" />
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr><th>Certificate ID</th><th>Student</th><th>Event</th><th>Type</th><th>Issued</th><th>Status</th><th></th></tr></thead>
+          <tbody id="repoTableBody"></tbody>
+        </table>
+        <div id="repoEmpty" class="empty-state" style="display:none;">
+          <div class="seal"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2l2.4 4.86 5.36.78-3.88 3.78.92 5.34L12 14.27l-4.8 2.49.92-5.34L4.24 7.64l5.36-.78L12 2z" fill="#fff"/></svg></div>
+          <h3>No certificates yet</h3>
+          <p>Generated certificates will appear here, ready to search, verify, and share.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============================================================== MODALS -->
+<div class="modal-overlay" id="previewModal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="previewTitle">Certificate preview</h3><button class="modal-close" data-close>&times;</button></div>
+    <div class="preview-frame"><img class="cert-preview" id="previewImg" /></div>
+    <div class="divider"></div>
+    <div class="grid grid-2" style="font-size:12.5px;">
+      <div><strong>Certificate ID</strong><div class="mono" id="previewId"></div></div>
+      <div><strong>Verification hash</strong><div class="mono" id="previewHash" style="word-break:break-all;"></div></div>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;">
+      <button class="btn btn-primary btn-sm" id="btnDownloadPdf">Download PDF</button>
+      <button class="btn btn-ghost btn-sm" id="btnMockEmail">Email to student</button>
+      <button class="btn btn-ghost btn-sm" id="btnCopyVerifyLink">Copy verification link</button>
+      <button class="btn btn-ghost btn-sm" id="btnReissue">Reissue</button>
+      <button class="btn btn-danger btn-sm" id="btnRevoke">Revoke</button>
+    </div>
+    <div class="divider"></div>
+    <h4 style="font-size:14px; margin-bottom:8px;">Audit trail</h4>
+    <div id="auditTrail" style="font-size:12px; color:var(--slate);"></div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+
+<!-- ============================================================ LIBRARIES -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+<script src="js/storage.js"></script>
+<script src="js/certificateEngine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
